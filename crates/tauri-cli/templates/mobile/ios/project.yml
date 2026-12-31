@@ -125,6 +125,54 @@ targets:
       {{~/each}}
 
       - script: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            if [ -d "${CARGO_HOME:-$HOME/.cargo}/bin" ]; then
+              PATH="${PATH:+$PATH:}${CARGO_HOME:-$HOME/.cargo}/bin"
+            fi
+          fi
+          if ! command -v {{ shell-escape tauri-binary }} >/dev/null 2>&1; then
+            _nvm_dir="${NVM_DIR:-$HOME/.nvm}"
+            for _nvm_sh in "$_nvm_dir/nvm.sh" "/opt/homebrew/opt/nvm/nvm.sh" "/usr/local/opt/nvm/nvm.sh"; do
+              if [ -s "$_nvm_sh" ]; then
+                NVM_DIR="$_nvm_dir"
+                export NVM_DIR
+                . "$_nvm_sh" --no-use >/dev/null 2>&1 || true
+                if command -v nvm >/dev/null 2>&1; then
+                  nvm use --silent >/dev/null 2>&1 || nvm use default --silent >/dev/null 2>&1 || true
+                fi
+                break
+              fi
+            done
+            if ! command -v {{ shell-escape tauri-binary }} >/dev/null 2>&1; then
+              for _dir in \
+                "$HOME/.volta/bin" \
+                "$HOME/.local/share/mise/shims" \
+                "$HOME/.asdf/shims" \
+                "$HOME/.nodenv/shims" \
+                "$HOME/Library/Application Support/fnm/aliases/default/bin" \
+                "$HOME/.fnm/aliases/default/bin" \
+                "$HOME/.bun/bin" \
+                "$HOME/.deno/bin" \
+                "$HOME/Library/pnpm" \
+                "$HOME/.local/share/pnpm" \
+                "$HOME/.yarn/bin" \
+                "/opt/homebrew/bin" \
+                "/usr/local/bin"
+              do
+                if [ -d "$_dir" ]; then
+                  PATH="${PATH:+$PATH:}$_dir"
+                fi
+              done
+            fi
+          fi
+          if ! command -v cargo >/dev/null 2>&1; then
+            for _dir in "/opt/homebrew/bin" "/usr/local/bin"; do
+              if [ -d "$_dir" ]; then
+                PATH="${PATH:+$PATH:}$_dir"
+              fi
+            done
+          fi
+          export PATH
           {{ shell-escape tauri-binary }} {{ tauri-binary-args-str }} -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${ARCHS:?}
         name: Build Rust Code
         basedOnDependencyAnalysis: false
